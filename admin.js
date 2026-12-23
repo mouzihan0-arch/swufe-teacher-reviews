@@ -25,7 +25,7 @@ export function adminPage(){
   return new Response(`<!doctype html><html lang="zh-CN"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>评价管理 · SWUFE 查教评</title>
-    <link rel="stylesheet" href="/style.css?v=11"><script type="module" src="/admin.js?v=4"></script></head>
+    <link rel="stylesheet" href="/style.css?v=11"><script type="module" src="/admin.js?v=5"></script></head>
     <body><header><a href="/" class="brand">SWUFE 查教评</a></header>
     <main class="wrap inner manage"><div class="section-title"><h2>评价管理</h2>
     <button id="logout" hidden>退出管理</button></div>

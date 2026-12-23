@@ -24,6 +24,7 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
   db.exec(readFileSync(new URL('./migrations/0004_feedback.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0005_announcement.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0006_daily_visits.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('./migrations/0007_visit_estimates.sql',import.meta.url),'utf8'))
   const details={
     grade:'REAL CHECK(grade BETWEEN 0 AND 100)',
     attendance:"TEXT CHECK(attendance IN ('是','否'))",

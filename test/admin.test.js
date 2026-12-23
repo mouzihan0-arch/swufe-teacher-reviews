@@ -82,6 +82,7 @@ test('公告管理需要验证管理员，支持修改、撤下、重新发布�
     method:input?'POST':'GET',headers:{origin,authorization:'Bearer '+auth,'content-type':'application/json'},
     body:input?JSON.stringify(input):undefined}),run,config,publicKey)
   db.exec(readFileSync('migrations/0006_daily_visits.sql','utf8'))
+  db.exec(readFileSync('migrations/0007_visit_estimates.sql','utf8'))
   const visits=(auth,method='GET')=>adminApi(new Request('https://example.test/api/admin/visits',{
     method,headers:{authorization:'Bearer '+auth}}),run,config,publicKey)
   assert.equal((await visits(owner)).total,0)

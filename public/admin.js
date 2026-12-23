@@ -69,15 +69,17 @@ async function saveAnnouncement(action){
   }finally{body.readOnly=false}
 }
 let visitRange='7'
-function showVisits({total,since,days}){
+function showVisits({total,since,days,estimated}){
   const format=n=>n==null?'—':n.toLocaleString('zh-CN')
-  const sum=n=>days.slice(0,n).reduce((count,row)=>count+row.views,0)
-  const metrics=[['今日',days[0].views],['昨日',days[1]?.views],['近 7 天',sum(7)],['近 30 天',sum(30)]]
+  const display=row=>(row?.estimated?'≈ ':'')+format(row?.views)
+  const sum=n=>days.slice(0,n).reduce((a,b)=>({views:a.views+b.views,estimated:a.estimated+b.estimated}),{views:0,estimated:0})
+  const metrics=[['今日',days[0]],['昨日',days[1]],['近 7 天',sum(7)],['近 30 天',sum(30)]]
   const section=document.createElement('section')
   section.className='visits'
-  section.innerHTML=`<div class="visit-head"><h3>累计访问 <strong>${format(total)}</strong> 次</h3>
+  section.innerHTML=`<div class="visit-head"><h3>累计访问 <strong>${estimated?'≈ ':''}${format(total)}</strong> 次</h3>
     <button type="button" id="refresh-visits">刷新</button></div>
-    <dl>${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${format(value)}</dd></div>`).join('')}</dl>
+    ${estimated?`<small>含历史估算 ${format(estimated)} 次，实测 ${format(total-estimated)} 次</small>`:''}
+    <dl>${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${display(value)}</dd></div>`).join('')}</dl>
     <div class="visit-head"><h3>每日访问量</h3>
       <select aria-label="统计范围"><option value="7">近 7 天</option><option value="30">近 30 天</option></select></div>
     <ol></ol><p class="hint"></p>`
@@ -87,7 +89,8 @@ function showVisits({total,since,days}){
     chart.replaceChildren()
     const visible=days.slice(0,Number(range.value))
     const peak=Math.max(1,...visible.map(row=>row.views))
-    for(const {day,views} of visible){
+    for(const item of visible){
+      const {day,views}=item
       const row=document.createElement('li')
       const label=document.createElement('time')
       label.dateTime=day
@@ -96,7 +99,7 @@ function showVisits({total,since,days}){
       const bar=document.createElement('i')
       bar.style.width=(100*views/peak)+'%'
       track.append(bar)
-      row.append(label,track,format(views))
+      row.append(label,track,display(item))
       chart.append(row)
     }
   }
@@ -104,6 +107,7 @@ function showVisits({total,since,days}){
   range.onchange=()=>{visitRange=range.value;draw()}
   draw()
   section.querySelector('.hint').textContent=(since?'自 '+since+' 起按北京时间统计。':'暂无访问记录。')+
+    (estimated?'「≈」表示含 Cloudflare 历史估算。':'')+
     '打开或刷新网站各计一次，站内切换页面不重复计算。访问次数未按人数去重。'
   items.replaceChildren(section)
 }
