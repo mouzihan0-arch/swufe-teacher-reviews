@@ -20,7 +20,7 @@ test('隔离 D1：同名档案、并发提交、举报、隐藏、限流和隐�
   const {env,dispose}=await getPlatformProxy({persist:false})
   t.after(()=>dispose())
   const db=env.DB
-  const sql=['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback','0005_announcement'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n')
+  const sql=['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback','0005_announcement','0006_daily_visits'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n')
   await db.batch(sql.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))
   await db.prepare("INSERT INTO teachers(id,name,college) VALUES (1,'测试甲','学院一'),(2,'测试甲','学院二')").run()
   const send=(path,fields,bindings=env)=>worker.fetch(new Request('https://example.test/api/'+path,fields?{

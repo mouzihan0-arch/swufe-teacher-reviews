@@ -45,6 +45,7 @@ function localState(action,id){
 }
 async function api(path, data) {
   const opts={credentials:'omit'}
+  if(path==='catalog') opts.headers={'X-Site-Visit':'1'}
   if(data && path!=='feedback'){
     let proof
     const needsOwner=path==='delete'||path==='mine'||path==='edit'

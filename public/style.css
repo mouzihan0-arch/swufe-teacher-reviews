@@ -238,3 +238,26 @@ dialog form>label>input,textarea,dialog select{display:block;border:1px solid #d
 .manage #announcement-form button{margin:12px 12px 0 0}
 .manage article{overflow-wrap:anywhere}
 .manage article button{margin-right:22px;min-height:38px}
+
+.visits{font-variant-numeric:tabular-nums;margin:22px 0}
+.visit-head{display:flex;align-items:center;justify-content:space-between}
+.visit-head h3{font-size:16px;font-weight:600}
+.visit-head strong{font-size:22px;color:var(--blue);margin:0 4px}
+.visit-head button,.visit-head select{font-size:14px;padding:6px 0}
+.visit-head select{border:0;background:white;color:var(--blue)}
+.visits dl{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:16px 0 24px;background:#f5f8fc;border-radius:6px;padding:18px;text-align:center}
+.visits dt,.visits time,.visits .hint{font-size:13px;color:#58697e}
+.visits dd{margin:4px 0 0;font-size:22px;font-weight:600;overflow-wrap:anywhere}
+.visits ol{list-style:none;padding:0;margin:8px 0 14px}
+.visits li{display:grid;grid-template-columns:52px 1fr minmax(54px,auto);align-items:center;gap:10px;text-align:right;font-size:14px;min-height:37px}
+.visits time{text-align:left}
+.visits li span,.visits li i{display:block;height:8px;border-radius:4px;background:#edf2fa}
+.visits li i{background:#78a6e7}
+.visits li:first-child i{background:var(--blue)}
+.visits .hint{border-top:1px solid var(--line);padding-top:12px;line-height:1.8}
+@media(max-width:560px){
+  .manage .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0 0 6px}
+  .manage .tabs button{min-height:36px}
+  .visits dl{grid-template-columns:repeat(2,1fr);padding:12px;gap:12px}
+  .visits dd{font-size:20px}
+}

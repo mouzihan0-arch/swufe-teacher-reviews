@@ -1,4 +1,5 @@
 import {fail,readBody,removeReview} from './actions.js'
+import {countVisit} from './visits.js'
 import {adminApi,adminPage} from './admin.js'
 import {clean,key,hasComment,courseError,receiptFor,reviewHint} from './public/identity.js'
 
@@ -163,7 +164,7 @@ async function write(request,path,run,window,limiter){
   fail(400,'请求无效')
 }
 
-export async function handle(request,run,{mode='live',now=Date.now(),limiter,admin}={}){
+export async function handle(request,run,{mode='live',now=Date.now(),limiter,admin,ctx}={}){
   const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
   try{
     const {pathname,searchParams}=new URL(request.url)
@@ -177,6 +178,12 @@ export async function handle(request,run,{mode='live',now=Date.now(),limiter,adm
     const data=request.method==='GET'?await read(pathname,searchParams,run,window.cutoff,mode)
       :request.method==='POST'?await write(request,pathname,run,window,limiter)
       :fail(405,'请求方法不支持')
+    // Only the initial public page load carries this marker. No visitor identifier is sent.
+    if(pathname==='/api/catalog' && !searchParams.has('teacher') && request.headers.get('X-Site-Visit')==='1'){
+      const write=countVisit(run,now).catch(()=>console.error('Visit counter unavailable'))
+      if(ctx) ctx.waitUntil(write)
+      else await write
+    }
     return Response.json(data,{headers})
   }catch(e){
     const status=e.status||500

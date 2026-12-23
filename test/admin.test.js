@@ -81,6 +81,13 @@ test('公告管理需要验证管理员，支持修改、撤下、重新发布�
   const call=(auth,input,origin='https://example.test')=>adminApi(new Request('https://example.test/api/admin/announcement',{
     method:input?'POST':'GET',headers:{origin,authorization:'Bearer '+auth,'content-type':'application/json'},
     body:input?JSON.stringify(input):undefined}),run,config,publicKey)
+  db.exec(readFileSync('migrations/0006_daily_visits.sql','utf8'))
+  const visits=(auth,method='GET')=>adminApi(new Request('https://example.test/api/admin/visits',{
+    method,headers:{authorization:'Bearer '+auth}}),run,config,publicKey)
+  assert.equal((await visits(owner)).total,0)
+  assert.equal((await visits(added)).total,0)
+  await assert.rejects(visits(added,'POST'),{status:405})
+  await assert.rejects(visits(await token('other@gmail.com')),{status:403})
   const update={action:'publish',body:'  第一行\n第二行  ',revision:0}
   assert.match((await call(owner)).body,/文明评价/)
   await assert.rejects(call(await token('other@gmail.com'),update),{status:403})

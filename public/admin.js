@@ -68,11 +68,55 @@ async function saveAnnouncement(action){
     message.textContent=withdraw?'公告已撤下':'网站公告已更新'
   }finally{body.readOnly=false}
 }
+let visitRange='7'
+function showVisits({total,since,days}){
+  const format=n=>n==null?'—':n.toLocaleString('zh-CN')
+  const sum=n=>days.slice(0,n).reduce((count,row)=>count+row.views,0)
+  const metrics=[['今日',days[0].views],['昨日',days[1]?.views],['近 7 天',sum(7)],['近 30 天',sum(30)]]
+  const section=document.createElement('section')
+  section.className='visits'
+  section.innerHTML=`<div class="visit-head"><h3>累计访问 <strong>${format(total)}</strong> 次</h3>
+    <button type="button" id="refresh-visits">刷新</button></div>
+    <dl>${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${format(value)}</dd></div>`).join('')}</dl>
+    <div class="visit-head"><h3>每日访问量</h3>
+      <select aria-label="统计范围"><option value="7">近 7 天</option><option value="30">近 30 天</option></select></div>
+    <ol></ol><p class="hint"></p>`
+  const range=section.querySelector('select')
+  const chart=section.querySelector('ol')
+  function draw(){
+    chart.replaceChildren()
+    const visible=days.slice(0,Number(range.value))
+    const peak=Math.max(1,...visible.map(row=>row.views))
+    for(const {day,views} of visible){
+      const row=document.createElement('li')
+      const label=document.createElement('time')
+      label.dateTime=day
+      label.textContent=day.slice(5).replace('-','/')
+      const track=document.createElement('span')
+      const bar=document.createElement('i')
+      bar.style.width=(100*views/peak)+'%'
+      track.append(bar)
+      row.append(label,track,format(views))
+      chart.append(row)
+    }
+  }
+  range.value=visitRange
+  range.onchange=()=>{visitRange=range.value;draw()}
+  draw()
+  section.querySelector('.hint').textContent=(since?'自 '+since+' 起按北京时间统计。':'暂无访问记录。')+
+    '打开或刷新网站各计一次，站内切换页面不重复计算。访问次数未按人数去重。'
+  items.replaceChildren(section)
+}
 async function load(append=false){
   form.hidden=true
   message.textContent=''
   if(!append){items.replaceChildren();more.hidden=true}
   for(const b of tools.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
+  if(filter==='visits'){
+    const report=await call('visits')
+    if(token) showVisits(report)
+    return
+  }
   if(filter==='announcement'){
     const notice=await call('announcement')
     if(token) showAnnouncement(notice)
@@ -104,6 +148,7 @@ tools.onclick=e=>perform(async()=>{
   const btn=e.target.closest('button')
   if(!btn) return
   if(btn===$('withdraw')) return saveAnnouncement('withdraw')
+  if(btn.id==='refresh-visits') return load()
   if(btn===more) return load(true)
   if(btn.dataset.filter){
     filter=btn.dataset.filter
