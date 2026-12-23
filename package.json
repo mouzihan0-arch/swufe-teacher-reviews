@@ -1,0 +1,25 @@
+{
+  "name": "swufe-teacher-reviews",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "moderate": "node scripts/moderate.js",
+    "build": "node scripts/build.js",
+    "cf:local": "npm run build && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file .wrangler/teachers.sql && wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "cf:check": "npm run build && wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "jose": "^6.3.1",
+    "lucide-static": "^1.91.0",
+    "pinyin-pro": "^3.29.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY,
+  body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000),
+  created INTEGER NOT NULL
+);

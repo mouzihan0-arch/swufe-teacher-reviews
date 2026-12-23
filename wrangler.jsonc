@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "swufe-teacher-reviews",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./dist" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "swufe-reviews",
+    "database_id": "00000000-0000-0000-0000-000000000000"
+  }],
+  "ratelimits": [{
+    "name": "WRITES",
+    "namespace_id": "1001",
+    "simple": { "limit": 30, "period": 60 }
+  }]
+}
