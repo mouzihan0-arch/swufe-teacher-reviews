@@ -17,6 +17,13 @@ header{text-align:center;margin:55px 0 25px}
 .brand{font-size:28px;letter-spacing:1px;font-weight:700;color:#1f2e45}
 .brand:hover{text-decoration:none}
 .search{display:flex;align-items:stretch;margin:0 auto 35px;max-width:660px;border:1px solid #a8b8ce;border-radius:5px}
+#announcement{background:#f2f7ff;color:#405778;margin:0 -20px;padding:11px 20px;font-size:14px;line-height:1.75}
+#announcement .wrap{display:flex;gap:12px;justify-content:center;align-items:flex-start;position:relative;padding:0 32px}
+#announcement button{position:absolute;right:-4px;top:-6px;width:36px;height:36px;font-size:21px;line-height:1;color:#526985}
+#announcement button:hover{color:var(--blue);text-decoration:none;background:#e6efff;border-radius:4px}
+#announcement strong{color:var(--blue);flex:none}
+#announcement p{white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
+#announcement:not([hidden])+header{margin-top:32px}
 .search:focus-within{border-color:var(--blue)}
 .filter{position:relative;width:27%;max-width:170px}
 .filter:after{content:"";position:absolute;top:25%;right:0;height:50%;width:1px;background:#d7dde6}
@@ -167,6 +174,10 @@ dialog form>label>input,textarea,dialog select{display:block;border:1px solid #d
 }
 @media(max-width:560px){
   body{padding:0 16px}
+  #announcement{margin:0 -16px;padding:8px 16px;font-size:13px;line-height:1.6}
+  #announcement .wrap{gap:8px;padding:0 25px 0 0}
+  #announcement button{right:-10px;top:-8px;width:36px;height:36px}
+  #announcement:not([hidden])+header{margin-top:24px}
   header{margin:28px 0 20px}
   .brand{font-size:23px}
   .search{margin-bottom:24px}
@@ -223,5 +234,7 @@ dialog form>label>input,textarea,dialog select{display:block;border:1px solid #d
 .manage #message{font-size:14px;color:var(--muted);margin:14px 0}
 .manage .tabs{gap:8px 16px;flex-wrap:wrap;padding-bottom:10px}
 .manage [aria-pressed="true"]{font-weight:700;text-decoration:underline}
+.manage #announcement-form{margin-top:18px}
+.manage #announcement-form button{margin:12px 12px 0 0}
 .manage article{overflow-wrap:anywhere}
 .manage article button{margin-right:22px;min-height:38px}

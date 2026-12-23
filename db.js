@@ -22,6 +22,7 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
   const columns=new Set(db.prepare('PRAGMA table_info(reviews)').all().map(c=>c.name))
   if(!columns.has('edited')) db.exec(readFileSync(new URL('./migrations/0003_review_edits.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0004_feedback.sql',import.meta.url),'utf8'))
+  db.exec(readFileSync(new URL('./migrations/0005_announcement.sql',import.meta.url),'utf8'))
   const details={
     grade:'REAL CHECK(grade BETWEEN 0 AND 100)',
     attendance:"TEXT CHECK(attendance IN ('是','否'))",

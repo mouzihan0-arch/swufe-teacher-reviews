@@ -10,6 +10,12 @@ const demo = () => mode==='demo'?'<a class="demo" href="#/about">演示数据</a
 const options = (list, selected) => list.map(s=>`<option ${s===selected?'selected':''}>${esc(s)}</option>`).join('')
 const selected = (flag)=>flag?'active':''
 const scoreText = t=> t.total ? t.score.toFixed(1) : '暂无评分'
+const announcement=$('#announcement')
+$('button',announcement).onclick=()=>{announcement.hidden=true}
+function showAnnouncement(){
+  announcement.hidden=!$('p',announcement).textContent
+}
+window.addEventListener('pageshow',e=>{if(e.persisted) showAnnouncement()})
 let catalog, mode, college='', page='', param='', order='hot', sort='latest', courseFilter='', revision=0, toastTimer
 function toast(msg){
   $('#toast').textContent=msg
@@ -60,6 +66,7 @@ async function loadCatalog(){
   const directory=fetch('/teachers.json',{credentials:'omit'}).then(res=>res.json())
   const [info,rows]=await Promise.all([api('catalog'),directory])
   catalog=createCatalog(rows,info.stats)
+  $('p',announcement).textContent=info.announcement||''
   mode=info.mode
 }
 async function refreshTeacher(id){
@@ -326,6 +333,7 @@ let lastPath='', returnPath='#/', aboutReturn='#/'
 function route(){
   const hash=location.hash||'#/'
   if(hash!==lastPath){
+    showAnnouncement()
     if(hash==='#/about') aboutReturn=lastPath||'#/'
     else if(!lastPath.startsWith('#/teacher/') && lastPath!=='#/about') returnPath=lastPath||'#/'
     lastPath=hash

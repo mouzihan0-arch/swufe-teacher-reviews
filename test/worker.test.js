@@ -5,11 +5,22 @@ import {getPlatformProxy} from 'wrangler'
 import worker from '../worker.js'
 import {createCatalog,receiptFor,reviewHint,key} from '../public/identity.js'
 
+test('只有正式域名的后台入口跳转到已授权的登录地址',async()=>{
+  const admin='https://swufe-teacher-reviews.swufe-teacher-reviews.workers.dev/admin'
+  for(const path of ['/admin','/admin/?next=ignored']){
+    const res=await worker.fetch(new Request('https://swufecjp.online'+path),{})
+    assert.equal(res.status,302)
+    assert.equal(res.headers.get('location'),admin)
+  }
+  assert.equal((await worker.fetch(new Request(admin),{})).status,200)
+  assert.equal((await worker.fetch(new Request('https://swufecjp.online/api/admin/announcement'),{})).status,403)
+})
+
 test('隔离 D1：同名档案、并发提交、举报、隐藏、限流和隐私',async t=>{
   const {env,dispose}=await getPlatformProxy({persist:false})
   t.after(()=>dispose())
   const db=env.DB
-  const sql=['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n')
+  const sql=['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback','0005_announcement'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n')
   await db.batch(sql.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))
   await db.prepare("INSERT INTO teachers(id,name,college) VALUES (1,'测试甲','学院一'),(2,'测试甲','学院二')").run()
   const send=(path,fields,bindings=env)=>worker.fetch(new Request('https://example.test/api/'+path,fields?{
@@ -28,6 +39,13 @@ test('隔离 D1：同名档案、并发提交、举报、隐藏、限流和隐�
   for(const path of ['catalog','reviews','reviews?teacher=2']){
     assert.ok(!JSON.stringify(await get(path)).includes(privateText))
   }
+  const firstCatalog=await get('catalog')
+  assert.match(firstCatalog.announcement,/文明评价/)
+  assert.equal((await get('catalog?teacher=2')).announcement,undefined)
+  assert.equal((await send('admin/announcement')).status,403)
+  assert.equal((await send('admin/announcement',{action:'withdraw',revision:0})).status,403)
+  await db.prepare("UPDATE announcement SET body='',revision=1 WHERE id=1").run()
+  assert.equal((await get('catalog')).announcement,undefined)
   const sample={teacher:2,course:'课程 A',score:9,body:'测试体验',attendance:'是',exam:'开卷',grade:0}
   assert.equal((await send('reviews',{...sample,teacher:3})).status,404)
   assert.equal((await send('reviews',{...sample,body:'请联系 test@example.org'})).status,400)

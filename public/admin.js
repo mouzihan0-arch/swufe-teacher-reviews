@@ -1,11 +1,13 @@
 const $=id=>document.getElementById(id)
 const tools=$('tools'),items=$('items'),more=$('more'),login=$('login'),message=$('message')
-let token='',filter='all',busy=false
+const form=$('announcement-form'),body=form.elements.body
+let token='',filter='all',busy=false,revision=0
 
 function signOut(){
   token=''
   items.replaceChildren()
-  items.replaceChildren()
+  form.hidden=true
+  form.reset()
   tools.hidden=$('logout').hidden=true
   login.hidden=false
 }
@@ -48,17 +50,42 @@ function row(r){
   action('delete','永久删除')
   return el
 }
+function showAnnouncement(data){
+  revision=data.revision
+  body.value=data.body
+  $('withdraw').hidden=!data.body
+  form.querySelector('[type=submit]').textContent=data.body?'保存修改':'发布公告'
+  form.hidden=false
+}
+async function saveAnnouncement(action){
+  const withdraw=action==='withdraw'
+  if(withdraw && !confirm('确认撤下网站公告？')) return
+  body.readOnly=true
+  try{
+    const data=await call('announcement',{action,revision,body:body.value})
+    if(!token) return
+    showAnnouncement(data)
+    message.textContent=withdraw?'公告已撤下':'网站公告已更新'
+  }finally{body.readOnly=false}
+}
 async function load(append=false){
+  form.hidden=true
+  message.textContent=''
+  if(!append){items.replaceChildren();more.hidden=true}
+  for(const b of tools.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
+  if(filter==='announcement'){
+    const notice=await call('announcement')
+    if(token) showAnnouncement(notice)
+    return
+  }
   const feedback=filter==='feedback'
   const params=new URLSearchParams()
   if(!feedback) params.set('filter',filter)
   if(append) params.set('before',items.lastElementChild.dataset.id)
-  else {items.replaceChildren();more.hidden=true}
   const data=await call((feedback?'feedback':'reviews')+'?'+params)
   if(!token) return
   items.append(...(feedback?data.feedback:data.reviews).map(row))
   more.hidden=!data.more
-  for(const b of tools.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
   login.hidden=true
   tools.hidden=$('logout').hidden=false
   message.textContent=items.childElementCount?'':feedback?'暂无意见投稿':'暂无符合条件的评价'
@@ -69,9 +96,14 @@ async function perform(task){
   try{await task()}catch(err){message.textContent=err.message}
   finally{busy=false}
 }
+form.onsubmit=e=>{
+  e.preventDefault()
+  perform(()=>saveAnnouncement('publish'))
+}
 tools.onclick=e=>perform(async()=>{
   const btn=e.target.closest('button')
   if(!btn) return
+  if(btn===$('withdraw')) return saveAnnouncement('withdraw')
   if(btn===more) return load(true)
   if(btn.dataset.filter){
     filter=btn.dataset.filter

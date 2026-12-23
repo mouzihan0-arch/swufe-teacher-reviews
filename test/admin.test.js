@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs'
 test('管理员登录验证、多账号、举报、隐藏、恢复和删除',async t=>{
   const db=new DatabaseSync(':memory:')
   t.after(()=>db.close())
-  for(const name of ['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback']) db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback','0005_announcement']) db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   db.exec(`INSERT INTO teachers(id,name,college) VALUES(1,'甲','乙');
     INSERT INTO reviews(id,teacher,course,score,body,created,author) VALUES(1,1,'课程',8,'好',100,'private'),(2,1,'仅评分',9,'',200,'private2');
     INSERT INTO flags VALUES (1,'a','其他'),(1,'b','其他');
@@ -65,4 +65,38 @@ test('管理员登录验证、多账号、举报、隐藏、恢复和删除',asy
   config.ADMIN_EMAILS='one@gmail.com'
   await assert.rejects(inbox(),{status:403})
   await assert.rejects(dispatch(req(token)),{status:403})
+})
+
+test('公告管理需要验证管理员，支持修改、撤下、重新发布和冲突保护',async t=>{
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const migration=readFileSync('migrations/0005_announcement.sql','utf8')
+  db.exec(migration)
+  const run=(...stmts)=>stmts.map(([sql,...args])=>db.prepare(sql).all(...args))
+  const config={GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',ADMIN_EMAILS:'one@gmail.com',ADDITIONAL_ADMIN_EMAILS:' Two@gmail.com '}
+  const {privateKey,publicKey}=await generateKeyPair('RS256')
+  const token=email=>new SignJWT({email,email_verified:true,sub:'123',iss:'https://accounts.google.com',
+    aud:config.GOOGLE_CLIENT_ID}).setIssuedAt().setExpirationTime('10m').setProtectedHeader({alg:'RS256'}).sign(privateKey)
+  const owner=await token('one@gmail.com'),added=await token('two@gmail.com')
+  const call=(auth,input,origin='https://example.test')=>adminApi(new Request('https://example.test/api/admin/announcement',{
+    method:input?'POST':'GET',headers:{origin,authorization:'Bearer '+auth,'content-type':'application/json'},
+    body:input?JSON.stringify(input):undefined}),run,config,publicKey)
+  const update={action:'publish',body:'  第一行\n第二行  ',revision:0}
+  assert.match((await call(owner)).body,/文明评价/)
+  await assert.rejects(call(await token('other@gmail.com'),update),{status:403})
+  await assert.rejects(call(added,update,'https://other.test'),{status:403})
+  for(const body of ['',null,42,'\u200b','\0x','字'.repeat(1001)])
+    await assert.rejects(call(owner,{...update,body}),{status:400})
+  await assert.rejects(call(added,{...update,action:'other'}),{status:400})
+  const saved=await call(added,update)
+  assert.equal(saved.body,'第一行\n第二行')
+  assert.equal(saved.revision,1)
+  await assert.rejects(call(owner,update),{status:409})
+  await call(owner,{action:'withdraw',revision:1})
+  db.exec(migration)
+  assert.equal((await call(added)).body,'')
+  await call(added,{...update,revision:2})
+  delete config.ADDITIONAL_ADMIN_EMAILS
+  await assert.rejects(call(added),{status:403})
+  assert.equal((await call(owner)).revision,3)
 })

@@ -27,14 +27,16 @@ async function read(path,q,run,cutoff,mode){
   if(path==='/api/catalog'){
     const filter=teacher?' AND r.teacher=?':''
     const args=teacher?[cutoff,cutoff,teacher]:[cutoff,cutoff]
-    const [stats]=await run([`SELECT r.teacher AS id,json_group_array(DISTINCT r.course) AS courses,
+    const queries=[[`SELECT r.teacher AS id,json_group_array(DISTINCT r.course) AS courses,
       avg(r.score) FILTER (WHERE r.created>=?) AS score,
       round(100*avg(r.attendance='是'),1) AS rollCallPct,
       round(100*avg(r.exam='闭卷'),1) AS closedBookPct,
       count(*) FILTER (WHERE r.created>=?) AS total,
       count(*) FILTER (WHERE ${hasText}) AS comments
-      FROM reviews r WHERE r.hidden=0${filter} GROUP BY r.teacher`,...args])
-    return {mode,stats}
+      FROM reviews r WHERE r.hidden=0${filter} GROUP BY r.teacher`,...args]]
+    if(!teacher) queries.push(['SELECT body FROM announcement WHERE id=1'])
+    const [stats,notice]=await run(...queries)
+    return {mode,stats,announcement:notice?.[0]?.body||undefined}
   }
   if(path!=='/api/reviews') fail(404,'页面不存在')
   const offset=Number(q.get('offset'))
