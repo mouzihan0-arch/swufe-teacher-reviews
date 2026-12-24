@@ -29,10 +29,15 @@ for college,name,links in index.values():
         rows.append([college,name,next(iter(links))])
 # Teacher IDs are one-based positions. Never renumber records on a fresh crawl.
 old=json.loads(Path('faculty.json').read_text(encoding='utf8'))
-positions={tuple(row):i for i,row in enumerate(old)}
-rows.sort(key=lambda r:positions.get(tuple(r),len(old)))
-if rows[:len(old)]!=old:
-    raise ValueError('已有教师档案发生变化，请核对 output/candidates.json。不会替换或重排现有名录。')
+# Manually verified staff may not appear on the lists covered by the crawler.
+existing={(key(row[0]),key(row[1])):row[2] for row in old}
+for c,n,link in rows:
+    pair=(key(c),key(n))
+    if pair not in existing:
+        old.append([c,n,link])
+    elif existing[pair]!=link:
+        raise ValueError(f'{c} {n} 主页有变，请核对 output/candidates.json。不会替换或重排已有档案。')
+rows=old
 for fn,data in [('faculty',rows),('conflicts',pending)]:
     Path('output',fn+'.json').write_text('[\n'+',\n'.join(json.dumps(r,ensure_ascii=False) for r in data)+'\n]\n',encoding='utf8')
 print(len(rows),'ready,',len(pending),'held for review')

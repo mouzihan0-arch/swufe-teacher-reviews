@@ -33,6 +33,21 @@ function row(r){
     el.append(child)
     return child
   }
+  if(filter==='teachers'){
+    add('strong',r.name+' · '+r.college)
+    add('p',r.date+' 提交'+(r.source?'':' · 未提供官网链接')).className='muted'
+    if(r.source){
+      const a=add('a','查看西财官网个人页 ↗')
+      a.href=r.source
+      a.target='_blank'
+      a.rel='noopener noreferrer'
+    }
+    if(r.namesakes) add('p','已有同名教师，请核对是否为同一人 · '+r.namesakes).className='error'
+    add('br','')
+    action('approve','通过并新增')
+    action('reject','驳回')
+    return el
+  }
   if(filter==='feedback'){
     add('time',r.date).className='muted'
     add('p',r.body)
@@ -126,17 +141,17 @@ async function load(append=false){
     if(token) showAnnouncement(notice)
     return
   }
-  const feedback=filter==='feedback'
+  const section=['feedback','teachers'].includes(filter)?filter:'reviews'
   const params=new URLSearchParams()
-  if(!feedback) params.set('filter',filter)
+  if(section==='reviews') params.set('filter',filter)
   if(append) params.set('before',items.lastElementChild.dataset.id)
-  const data=await call((feedback?'feedback':'reviews')+'?'+params)
+  const data=await call((section==='teachers'?'teacher-requests':section)+'?'+params)
   if(!token) return
-  items.append(...(feedback?data.feedback:data.reviews).map(row))
+  items.append(...data[section].map(row))
   more.hidden=!data.more
   login.hidden=true
   tools.hidden=$('logout').hidden=false
-  message.textContent=items.childElementCount?'':feedback?'暂无意见投稿':'暂无符合条件的评价'
+  message.textContent=items.childElementCount?'':section==='teachers'?'暂无待审核的教师申请':section==='feedback'?'暂无意见投稿':'暂无符合条件的评价'
 }
 async function perform(task){
   if(busy) return
@@ -161,6 +176,13 @@ tools.onclick=e=>perform(async()=>{
   const article=btn.closest('article'),action=btn.dataset.action
   if(!action||!article) return
   const title=article.querySelector('strong').textContent
+  if(filter==='teachers'){
+    if(!confirm((action==='approve'?'确认将这位教师加入公开名录':'确认驳回申请')+'？\n'+title)) return
+    await call('teacher-requests',{id:Number(article.dataset.id),action})
+    article.remove()
+    if(!items.childElementCount) await load()
+    return
+  }
   if(action==='delete'&&!confirm('永久删除「'+title+'」的这条评价、评分、赞踩和举报？删除后无法恢复。')) return
   if(action==='dismiss'&&!confirm('清除这条评价收到的所有举报？')) return
   await call('reviews',{review:Number(article.dataset.id),action})

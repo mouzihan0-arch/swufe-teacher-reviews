@@ -1,4 +1,4 @@
-import {clean,courseLimit,courseError,hasComment,key,createCatalog,receiptFor,reviewHint} from "./identity.js?v=7"
+import {teacherIdentity,clean,courseLimit,courseError,hasComment,key,createCatalog,receiptFor,reviewHint} from "./identity.js?v=8"
 const $ = (selector, parent=document) => parent.querySelector(selector)
 const main = $('main'), modal = $('dialog')
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -45,8 +45,11 @@ function localState(action,id){
 }
 async function api(path, data) {
   const opts={credentials:'omit'}
-  if(path==='catalog') opts.headers={'X-Site-Visit':'1'}
-  if(data && path!=='feedback'){
+  if(path==='catalog'){
+    opts.headers={'X-Site-Visit':'1'}
+    opts.signal=AbortSignal.timeout?.(5000)
+  }
+  if(data && path!=='feedback' && path!=='teacher-requests'){
     let proof
     const needsOwner=path==='delete'||path==='mine'||path==='edit'
     try { proof=await proofFor(needsOwner?'reviews':path,data,!needsOwner) }
@@ -65,8 +68,15 @@ async function api(path, data) {
 }
 async function loadCatalog(){
   const directory=fetch('/teachers.json',{credentials:'omit'}).then(res=>res.json())
-  const [info,rows]=await Promise.all([api('catalog'),directory])
-  catalog=createCatalog(rows,info.stats)
+  const [info,rows]=await Promise.all([api('catalog').catch(()=>null),directory])
+  if(!info || !Array.isArray(info.stats)){
+    catalog=createCatalog(rows,[])
+    mode='directory'
+    $('p',announcement).textContent='暂时仅可查询教师名录，评分、评论与提交功能正在恢复。请稍后刷新。'
+    $('footer [data-feedback]').hidden=true
+    return
+  }
+  catalog=createCatalog(rows.concat(info.added||[]),info.stats)
   $('p',announcement).textContent=info.announcement||''
   mode=info.mode
 }
@@ -107,7 +117,8 @@ function results(list=filtered()){
   const totalPages=Math.max(1,Math.ceil(list.length/perPage))
   currentPage=Math.min(totalPages,currentPage)
   const start=(currentPage-1)*perPage
-  const tabs=Object.entries(orders).map(([k,label])=>
+  const offline=mode==='directory'
+  const tabs=Object.entries(offline?{all:orders.all}:orders).map(([k,label])=>
     `<a href="${homeUrl(k)}" ${k===order?'aria-current="page"':''}>${label}</a>`).join('')
   const nav=`<nav class="tabs">${tabs}</nav>`
   const paging=`<div class="pages"><span>共 ${list.length.toLocaleString('en-US')} 位教师</span>
@@ -115,8 +126,12 @@ function results(list=filtered()){
     <span>${currentPage} / ${totalPages}</span>
     <button data-page="1" ${currentPage===totalPages?'disabled':''}>下一页</button>`:''}</div>`
   const msg=order==='all'?'未找到教师，请输入完整姓名、完整首字母或全拼':order==='hot'?'当前范围内近 18 个月还没有评分':'当前范围内近 18 个月暂无获得至少 3 次评分的老师'
-  return nav+(list.length?teacherList(list.slice(start,start+perPage),start,order!=='all')+paging:
-    empty(msg,order==='all'?'<a href="#/">清除筛选</a>':`<a href="${homeUrl('all')}">查看全部教师</a>`))
+  if(offline) return nav+(list.length?teacherList(list.slice(start,start+perPage))+paging:
+    empty('当前名录未找到该教师','<a href="#/">清除筛选</a>'))
+  const add='<button data-add-teacher>新增教师</button>'
+  return nav+(list.length?teacherList(list.slice(start,start+perPage),start,order!=='all')+paging+
+    '<div class="add-teacher">没找到老师？'+add+'</div>':
+    empty(msg,order==='all'?'<a href="#/">清除筛选</a>　'+add:`<a href="${homeUrl('all')}">查看全部教师</a>`))
 }
 function home(params){
   college=params.get('college')||''
@@ -206,12 +221,13 @@ function classStats(t){
   return rows?`<div class="class-stats">${rows}</div>`:''
 }
 function detail(t){
+  const offline=mode==='directory'
   return `<div class="section-title"><a class="back" href="#/" data-back>${icon('arrow-left')} 返回</a>${demo()}
-      <div class="profile-actions">${myReviews(t.id).length||canLookUp(t)?mineBtn:''}${writeBtn}</div></div>
+      ${offline?'':`<div class="profile-actions">${myReviews(t.id).length||canLookUp(t)?mineBtn:''}${writeBtn}</div>`}</div>
     <article class="profile">
       <div><h2>${esc(t.name)}</h2><p>西南财经大学 · ${esc(t.college)}</p>${t.source?`<a class="source" rel="noopener noreferrer" target="_blank" href="${esc(t.source)}">学院官网主页 ${icon('arrow-right')}</a>`:''}</div>
       ${classStats(t)}
-      <div class="rating">${t.total?`${points(t)}<small>近 18 个月<span> · </span><span>${t.total} 人次评分</span></small>`:'暂无评分'}</div>
+      ${offline?'</article>'+empty('评分和评论暂时无法加载','<button data-reload>重新加载</button>'):`<div class="rating">${t.total?`${points(t)}<small>近 18 个月<span> · </span><span>${t.total} 人次评分</span></small>`:'暂无评分'}</div>
     </article>
     <div id="grades"></div>
     <div class="section-title comments"><h2>全部评论 <small id="count" aria-live="polite"></small></h2>
@@ -224,7 +240,7 @@ function detail(t){
         <button data-sort="popular" class="${selected(sort==='popular')}">最热</button>
       </div>
     </div>
-    <div id="feed"></div>`
+    <div id="feed"></div>`}`
 }
 function courseSummary(stats){
   const grades=stats.filter(s=>s.gradeCount)
@@ -318,7 +334,7 @@ function about(){
     <p>这是一个由同学分享上课体验的非官方选课参考网站，与西南财经大学无隶属关系。</p>
     ${mode==='demo'?'<p class="notice">当前是演示模式，示例教师和评价均为虚构。提交的内容仅保存在演示库。</p>':''}
     <h3>怎么找到老师？</h3>
-    <p>输入完整姓名、拼音首字母或全拼，例如「艾爽」「as」「aishuang」。有同名老师时，可以按学院筛选。教师名录整理自<a href="https://www.swufe.edu.cn/xy.htm" target="_blank" rel="noreferrer">西财各学院官网</a>，课程名由同学填写，实际开课情况请以教务系统为准。</p>
+    <p>输入完整姓名、拼音首字母或全拼，例如「艾爽」「as」「aishuang」。有同名老师时，可以按学院筛选。教师名录整理自<a href="https://www.swufe.edu.cn/xy.htm" target="_blank" rel="noreferrer">西财各学院官网</a>及审核通过的补充信息。找不到老师时，可在搜索结果下方点击「新增教师」。课程名由同学填写，实际开课情况请以教务系统为准。</p>
     <h3>什么样的评论对选课有帮助？</h3>
     <p>写自己上过的课，谈谈课堂节奏、作业量和考核方式。喜欢或不喜欢都可以，写清原因，方便后来的人判断是否适合自己。</p>
     <blockquote>每周有一次小组讨论，课前要读一篇案例。期末开卷，题目主要考怎么把课堂里的方法用到新案例上。</blockquote>
@@ -350,7 +366,7 @@ function route(){
   switch(page){
     case 'home':
     case 'rank': {
-      order=page==='rank' && Object.hasOwn(orders,param)?param:'all'
+      order=mode!=='directory' && page==='rank' && Object.hasOwn(orders,param)?param:'all'
       html=home(new URLSearchParams(params))
       break
     }
@@ -381,6 +397,27 @@ function route(){
 function show(title,html){
   modal.innerHTML=`<div class="modal-title"><h2 id="dialog-title">${title}</h2><button data-close aria-label="关闭">${icon('x')}</button></div>${html}`
   if(!modal.open) modal.showModal()
+}
+function addTeacher(){
+  const name=/^\p{Script=Han}{2,8}$/u.test(query.trim())?query.trim():''
+  show('新增教师',`<form id="teacher-form">
+    <label>教师姓名<input name="name" required maxlength="60" autocomplete="off" placeholder="请填写完整姓名" value="${esc(name)}"></label>
+    <label>所属学院<input name="college" required maxlength="60" list="schools" placeholder="选择或输入学院全称" value="${esc(college)}"></label>
+    <datalist id="schools">${options(catalog.colleges)}</datalist>
+    <p id="matches" class="hint" role="status"></p>
+    <label>西财官网个人页（选填）<input name="source" type="url" maxlength="500" placeholder="https://…swufe.edu.cn/…"></label>
+    <p class="hint">提供官网链接有助于核实。管理员审核通过后，教师才会出现在名录中。</p>
+    <p class="error" role="alert"></p><button class="primary wide">提交审核</button></form>`)
+  checkTeacher($('#teacher-form'))
+}
+function checkTeacher(form){
+  const {name,college}=teacherIdentity(form.elements.name.value,form.elements.college.value)
+  const matches=name?catalog.search(name).filter(t=>key(t.name)===key(name)):[]
+  const duplicate=matches.some(t=>key(t.college)===key(college))
+  const hint=$('#matches',form)
+  hint.innerHTML=matches.length?(duplicate?'该教师已收录，点击查看':'已有同名教师，请核对学院')+
+    matches.map(t=>`<a href="${link(t)}">${esc(t.name)} · ${esc(t.college)}</a>`).join(''):''
+  $('.wide',form).disabled=duplicate
 }
 function courseFields(courses){
   const current=courseFilter||(courses.length===1?courses[0]:'')
@@ -434,6 +471,10 @@ document.addEventListener('beforeinput',e=>{
   if(e.target.name==='grade' && e.data && /[^0-9.]/.test(e.data)) e.preventDefault()
 })
 document.addEventListener('input',e=>{
+  if(e.target.form?.id==='teacher-form'){
+    $('p.error',e.target.form).textContent=''
+    if(!e.target.form.hasAttribute('aria-busy')) checkTeacher(e.target.form)
+  }
   if(e.target.name==='newCourse'){
     const error=courseError(clean(e.target.value))
     e.target.setCustomValidity(error)
@@ -473,7 +514,12 @@ document.addEventListener('submit',async e=>{
   if(!submit || submit.disabled) return
   submit.disabled=true
   try {
-    if(form.id==='feedback-form'){
+    if(form.id==='teacher-form'){
+      form.setAttribute('aria-busy','true')
+      await api('teacher-requests',fields)
+      if(form.isConnected) modal.close()
+      toast('已提交审核，通过后可在全部教师中查到')
+    }else if(form.id==='feedback-form'){
       await api('feedback',{body:fields.feedback})
       if(form.isConnected) modal.close()
       toast('意见已提交，感谢你的反馈')
@@ -533,7 +579,13 @@ document.addEventListener('submit',async e=>{
     if(form.isConnected && modal.open) $('p.error',form).textContent=err.message
     else toast(err.message)
   }
-  finally {submit.disabled=false}
+  finally {
+    submit.disabled=false
+    if(form.id==='teacher-form'){
+      form.removeAttribute('aria-busy')
+      checkTeacher(form)
+    }
+  }
 })
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('button,a')
@@ -542,7 +594,10 @@ document.addEventListener('click',async e=>{
   try {
     if('close' in d) modal.close()
     if('retry' in d) route()
+    if('reload' in d) location.reload()
+    if('feedback' in d && mode==='directory') return toast('暂时无法提交，请稍后再试')
     if('page' in d) location.hash=homeUrl(order,currentPage+Number(d.page))
+    if('addTeacher' in d) addTeacher()
     if('feedback' in d) show('意见投稿',`<form id="feedback-form">
       <label>意见内容<textarea name="feedback" required maxlength="1000" rows="5" placeholder="请描述遇到的问题，或分享你的建议。"></textarea></label>
       <p class="hint">仅管理员可见。请勿填写学号、电话等个人信息。</p>

@@ -1,4 +1,5 @@
 import {fail,readBody,removeReview} from './actions.js'
+import {moderateTeachers} from './teacher-requests.js'
 import {visitReport} from './visits.js'
 import {hasComment} from './public/identity.js'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
@@ -25,14 +26,15 @@ export function adminPage(){
   return new Response(`<!doctype html><html lang="zh-CN"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>评价管理 · SWUFE 查教评</title>
-    <link rel="stylesheet" href="/style.css?v=11"><script type="module" src="/admin.js?v=5"></script></head>
+    <link rel="stylesheet" href="/style.css?v=12"><script type="module" src="/admin.js?v=6"></script></head>
     <body><header><a href="/" class="brand">SWUFE 查教评</a></header>
     <main class="wrap inner manage"><div class="section-title"><h2>评价管理</h2>
     <button id="logout" hidden>退出管理</button></div>
     <div id="login"></div><p id="message" role="status">正在载入登录…</p>
     <section id="tools" hidden><div class="tabs">
     <button data-filter="all">全部评价</button><button data-filter="flags">待处理举报</button>
-    <button data-filter="hidden">已隐藏</button><button data-filter="feedback">意见投稿</button>
+    <button data-filter="hidden">已隐藏</button><button data-filter="teachers">教师审核</button>
+    <button data-filter="feedback">意见投稿</button>
     <button data-filter="announcement">公告管理</button><button data-filter="visits">访问量</button></div>
     <form id="announcement-form" hidden>
       <label>网站公告<textarea name="body" maxlength="1000" required rows="5" placeholder="输入公告内容，最多 1000 字。发布后会在各页面顶部显示。"></textarea></label>
@@ -52,6 +54,7 @@ export async function adminApi(request,run,config,keys){
     return {clientId:config.GOOGLE_CLIENT_ID}
   }
   if(!await authorize(request,config,keys)) fail(403,'无管理权限或登录已过期，请重新登录')
+  if(pathname==='/api/admin/teacher-requests') return moderateTeachers(request,run)
   if(pathname==='/api/admin/visits'){
     if(request.method!=='GET') fail(405,'请求方法不支持')
     return visitReport(run)

@@ -51,6 +51,10 @@ input::placeholder,textarea::placeholder{color:#919ba8}
 .pages,.blank,footer{text-align:center}
 .pages{display:flex;gap:19px;justify-content:center;color:var(--muted);font-size:14px;padding:18px 0}
 .pages span:first-child:not(:only-child){border-right:1px solid #d5dce6;padding-right:18px}
+.add-teacher{text-align:center;font-size:14px;color:var(--muted)}
+.add-teacher button,.blank button{color:var(--blue)}
+#matches:empty{display:none}
+#matches a{display:block;margin-top:4px}
 .blank{padding:65px 0;color:var(--muted)}
 .blank p{margin-bottom:12px}
 footer.wrap{margin:45px auto 28px;font-size:13px}
@@ -226,7 +230,7 @@ dialog form>label>input,textarea,dialog select{display:block;border:1px solid #d
 .mine{display:flex;justify-content:space-between;align-items:center;gap:12px;overflow-wrap:anywhere;padding:12px 0;border-bottom:1px solid var(--line)}
 .mine span{margin-right:auto}
 .mine button{flex:none}
-.meta button[data-delete],.mine button[data-delete],.manage [data-action="delete"]{color:#b33a33}
+.meta button[data-delete],.mine button[data-delete],.manage [data-action="reject"],.manage [data-action="delete"]{color:#b33a33}
 .primary.danger,.primary.danger:hover{background:#b33a33}
 .manage [hidden]{display:none}
 .manage .section-title{justify-content:space-between}
@@ -256,7 +260,7 @@ dialog form>label>input,textarea,dialog select{display:block;border:1px solid #d
 .visits li:first-child i{background:var(--blue)}
 .visits .hint{border-top:1px solid var(--line);padding-top:12px;line-height:1.8}
 @media(max-width:560px){
-  .manage .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0 0 6px}
+  .manage .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0 0 6px}
   .manage .tabs button{min-height:36px}
   .visits dl{grid-template-columns:repeat(2,1fr);padding:12px;gap:12px}
   .visits dd{font-size:20px}

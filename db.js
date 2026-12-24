@@ -25,6 +25,10 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
   db.exec(readFileSync(new URL('./migrations/0005_announcement.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0006_daily_visits.sql',import.meta.url),'utf8'))
   db.exec(readFileSync(new URL('./migrations/0007_visit_estimates.sql',import.meta.url),'utf8'))
+  if(!db.prepare('PRAGMA table_info(teachers)').all().some(c=>c.name==='alias')){
+    db.exec(readFileSync(new URL('./migrations/0008_teacher_requests.sql',import.meta.url),'utf8'))
+  }
+  db.exec(readFileSync(new URL('./migrations/0009_catalog_cache.sql',import.meta.url),'utf8'))
   const details={
     grade:'REAL CHECK(grade BETWEEN 0 AND 100)',
     attendance:"TEXT CHECK(attendance IN ('是','否'))",
@@ -36,7 +40,7 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
   if (mode==='live') {
     const rows=JSON.parse(readFileSync(new URL('./faculty.json',import.meta.url),'utf8'))
     const insert=db.prepare("INSERT INTO teachers(id,name,college,courses,source) VALUES(?,?,?,'',?)")
-    const existing=db.prepare('SELECT id,name,college,source FROM teachers ORDER BY id').all()
+    const existing=db.prepare('SELECT id,name,college,source FROM teachers WHERE id<1000000 ORDER BY id').all()
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const {id,name,college,source} of existing) {

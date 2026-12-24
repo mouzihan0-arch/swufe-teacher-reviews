@@ -121,8 +121,9 @@ test('近 18 个月的评分进入均分和热门榜，到期保留评论并允�
 test('官网档案唯一，来源有效，冲突没有进入评分库',()=>{
   const rows=JSON.parse(readFileSync('faculty.json'))
   const ids=new Set()
-  for(const [college,name,source] of rows){
-    assert.match(source,/^https:\/\/[a-z0-9]+\.swufe\.edu\.cn\/info\/\d+\/\d+\.htm$/)
+  for(const [college,name,source,evidence] of rows){
+    if(source===null) assert.match(evidence,/^https:\/\/[a-z0-9]+\.swufe\.edu\.cn\/[\w/]+\.htm$/)
+    else assert.match(source,/^https:\/\/[a-z0-9]+\.swufe\.edu\.cn\/info\/\d+\/\d+\.htm$/)
     assert.doesNotMatch(name,/教授|老师|讲师|联系我们|招聘|邮箱|招生/)
     ids.add(key(college)+'/'+key(name))
   }

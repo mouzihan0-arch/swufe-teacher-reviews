@@ -8,7 +8,7 @@ import {assets,directory,sprite} from './scripts/assets.js'
 
 const formats={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 export function makeServer(db,mode,clock=Date.now){
-  const teachers=JSON.stringify(directory(db.prepare('SELECT id,name,college,source FROM teachers ORDER BY id').all()))
+  const teachers=JSON.stringify(directory(db.prepare('SELECT id,name,college,source FROM teachers WHERE id<1000000 ORDER BY id').all()))
   const run=(...statements)=>{
     if(statements.length===1){
       const [[sql,...args]]=statements

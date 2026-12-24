@@ -1,4 +1,5 @@
 import {fail,readBody,removeReview} from './actions.js'
+import {requestTeacher} from './teacher-requests.js'
 import {countVisit} from './visits.js'
 import {adminApi,adminPage} from './admin.js'
 import {clean,key,hasComment,courseError,receiptFor,reviewHint} from './public/identity.js'
@@ -28,16 +29,30 @@ async function read(path,q,run,cutoff,mode){
   if(path==='/api/catalog'){
     const filter=teacher?' AND r.teacher=?':''
     const args=teacher?[cutoff,cutoff,teacher]:[cutoff,cutoff]
-    const queries=[[`SELECT r.teacher AS id,json_group_array(DISTINCT r.course) AS courses,
+    const aggregate=[`SELECT r.teacher AS id,json_group_array(DISTINCT r.course) AS courses,
       avg(r.score) FILTER (WHERE r.created>=?) AS score,
       round(100*avg(r.attendance='是'),1) AS rollCallPct,
       round(100*avg(r.exam='闭卷'),1) AS closedBookPct,
       count(*) FILTER (WHERE r.created>=?) AS total,
       count(*) FILTER (WHERE ${hasText}) AS comments
-      FROM reviews r WHERE r.hidden=0${filter} GROUP BY r.teacher`,...args]]
-    if(!teacher) queries.push(['SELECT body FROM announcement WHERE id=1'])
-    const [stats,notice]=await run(...queries)
-    return {mode,stats,announcement:notice?.[0]?.body||undefined}
+      FROM reviews r WHERE r.hidden=0${filter} GROUP BY r.teacher`,...args]
+    if(teacher) return {mode,stats:(await run(aggregate))[0]}
+    const [[cache],notice,added]=await run(
+      ['SELECT version,CASE WHEN cutoff=? THEN payload END AS payload FROM catalog_cache WHERE id=1',cutoff],
+      ['SELECT body FROM announcement WHERE id=1'],
+      ['SELECT id,name,college,source,alias FROM teachers WHERE id>=1000000'])
+    const stats=cache?.payload ? JSON.parse(cache.payload) : (await run(aggregate))[0]
+    if(cache && !cache.payload){
+      // Never let a concurrent edit, hide or delete be overwritten by an older snapshot.
+      const payload=JSON.stringify(stats)
+      if(new TextEncoder().encode(payload).length<1800000){
+        try{
+          await run(['UPDATE catalog_cache SET cutoff=?,payload=? WHERE id=1 AND version=? AND (payload IS NULL OR cutoff<?)',
+            cutoff,payload,cache.version,cutoff])
+        }catch{console.error('Catalog cache unavailable')}
+      }
+    }
+    return {mode,stats,added:added?.length?added:undefined,announcement:notice?.[0]?.body||undefined}
   }
   if(path!=='/api/reviews') fail(404,'页面不存在')
   const offset=Number(q.get('offset'))
@@ -69,10 +84,14 @@ async function read(path,q,run,cutoff,mode){
 }
 
 async function write(request,path,run,window,limiter){
-  if(!['/api/feedback','/api/reviews','/api/vote','/api/report','/api/edit','/api/delete','/api/mine'].includes(path)) fail(404,'页面不存在')
+  if(!['/api/teacher-requests','/api/feedback','/api/reviews','/api/vote','/api/report','/api/edit','/api/delete','/api/mine'].includes(path)) fail(404,'页面不存在')
   const origin=request.headers.get('origin')
   if(origin && origin!==new URL(request.url).origin) fail(403,'请求来源有误')
   const input=await readBody(request)
+  if(path==='/api/teacher-requests'){
+    if(limiter && !(await limiter.limit({key:path})).success) fail(429,'申请频繁，请稍后重试')
+    return requestTeacher(run,input,window.day)
+  }
   if(path==='/api/feedback'){
     const {body}=input
     if(!hasComment(body)) fail(400,'请填写意见内容')

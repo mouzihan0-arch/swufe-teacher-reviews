@@ -4,6 +4,13 @@ export function clean(value) {
 export function key(value) {
   return clean(value).toLowerCase().replace(/\s+/gu,'')
 }
+export function teacherIdentity(name,college){
+  const normalize=s=>clean(s).replace(/\p{Default_Ignorable_Code_Point}/gu,'').replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu,'')
+  name=normalize(name)
+  college=normalize(college)
+  if(college==='马克思主义学院') college='马克思主义学院 中共党史党建学院'
+  return {name,college}
+}
 export function hasComment(value) {
   return typeof value==='string' && /[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(value)
 }
