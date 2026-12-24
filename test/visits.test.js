@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {getPlatformProxy} from 'wrangler'
+import {isolatedD1} from '../scripts/d1-fixture.js'
 import {countVisit,visitReport} from '../visits.js'
 import {handle} from '../api.js'
 import worker from '../worker.js'
@@ -36,13 +36,7 @@ test('按北京时间跨日，补零且只返回近 30 天，累计值包含更�
 })
 
 test('D1 并发计数，忽略后台、普通接口及单个教师的局部刷新',async t=>{
-  const {env,dispose}=await getPlatformProxy({persist:false})
-  t.after(()=>dispose())
-  const db=env.DB
-  for(const migration of ['0001_schema','0005_announcement','0006_daily_visits','0007_visit_estimates','0008_teacher_requests','0009_catalog_cache']){
-    const source=readFileSync('migrations/'+migration+'.sql','utf8')
-    await db.batch(source.split(/;(?!\s*END\b)/i).filter(s=>s.trim()).map(s=>db.prepare(s)))
-  }
+  const {env,db}=await isolatedD1(t)
   const writes=[]
   const get=(path,mark=true)=>worker.fetch(new Request('https://example.test/'+path,{
     headers:mark?{'X-Site-Visit':'1'}:{}
@@ -65,11 +59,7 @@ test('D1 并发计数，忽略后台、普通接口及单个教师的局部刷�
 })
 
 test('D1 历史估算重复导入不累加，同一天保留实测访问',async t=>{
-  const {env,dispose}=await getPlatformProxy({persist:false})
-  t.after(()=>dispose())
-  const db=env.DB
-  await db.batch(sql.split(';').filter(s=>s.trim()).map(s=>db.prepare(s)))
-  const run=(...queries)=>db.batch(queries.map(([sql,...args])=>db.prepare(sql).bind(...args))).then(out=>out.map(r=>r.results))
+  const {run}=await isolatedD1(t)
   await countVisit(run,now)
   const seed=['INSERT INTO visit_estimates(day,views) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET views=excluded.views','2028-03-01',12]
   await run(seed,seed,[seed[0],'2028-02-28',5])

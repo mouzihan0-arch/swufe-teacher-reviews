@@ -4,7 +4,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {database} from './db.js'
 import {handle} from './api.js'
-import {assets,directory,sprite} from './scripts/assets.js'
+import {assets,directory} from './scripts/assets.js'
 
 const formats={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 export function makeServer(db,mode,clock=Date.now){
@@ -33,9 +33,9 @@ export function makeServer(db,mode,clock=Date.now){
           res.setHeader('Content-Type','application/json')
           return res.end(teachers)
         }
-        if(file==='icons.svg'||assets.includes(file)){
+        if(assets.includes(file)){
           res.setHeader('Content-Type',formats[file.split('.').pop()])
-          return res.end(file==='icons.svg'?sprite:readFileSync('public/'+file))
+          return res.end(readFileSync('public/'+file))
         }
       }
       const init={method:req.method,headers:req.headers}

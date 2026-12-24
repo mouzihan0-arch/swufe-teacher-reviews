@@ -1,6 +1,6 @@
-import {fail,readBody} from './actions.js'
+import {fail} from './actions.js'
 import {key,teacherIdentity} from './public/identity.js'
-import {aliasFor} from './alias.js'
+import {aliasFor} from './scripts/assets.js'
 
 function profile(value){
   if(value==null || value==='') return null
@@ -30,20 +30,7 @@ export async function requestTeacher(run,input,day){
   return {ok:true}
 }
 
-export async function moderateTeachers(request,run){
-  const {origin,searchParams}=new URL(request.url)
-  if(request.method==='GET'){
-    const before=Number(searchParams.get('before')??Number.MAX_SAFE_INTEGER)
-    if(!Number.isSafeInteger(before)||before<=0) fail(400,'分页参数无效')
-    const [rows]=await run([`SELECT p.id,p.name,p.college,p.source,date(p.created/1000,'unixepoch','+8 hours') AS date,
-      (SELECT group_concat(t.college,'、') FROM teachers t
-       WHERE lower(replace(t.name,' ',''))=lower(replace(p.name,' ',''))) AS namesakes
-      FROM teacher_requests p WHERE p.id<? ORDER BY p.id DESC LIMIT 31`,before])
-    return {teachers:rows.slice(0,30),more:rows.length>30}
-  }
-  if(request.method!=='POST') fail(405,'请求方法不支持')
-  if(request.headers.get('origin')!==origin) fail(403,'请求来源有误')
-  const {id,action}=await readBody(request)
+export async function moderateTeacher(run,{id,action}){
   if(!Number.isSafeInteger(id)||id<=0) fail(400,'申请编号有误')
   if(action==='reject'){
     const [rows]=await run(['DELETE FROM teacher_requests WHERE id=? RETURNING id',id])

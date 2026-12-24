@@ -1,5 +1,5 @@
 import { mkdirSync,writeFileSync,copyFileSync,readFileSync,readdirSync } from 'node:fs'
-import { directory,sprite,assets } from './assets.js'
+import { directory,assets } from './assets.js'
 import { key } from '../public/identity.js'
 
 const rows=JSON.parse(readFileSync('faculty.json','utf8'))
@@ -17,11 +17,10 @@ const teachers=rows.map(([college,name,source,evidence],i)=>{
 if(teachers.length>=1000000) throw Error('教师编号超出静态名录范围')
 if(!teachers.length) throw Error('名录为空')
 mkdirSync('dist',{recursive:true})
-const allowed=new Set([...assets,'_headers','teachers.json','icons.svg'])
+const allowed=new Set([...assets,'_headers','teachers.json'])
 for(const name of readdirSync('dist')) if(!allowed.has(name)) throw Error('构建目录含额外文件 '+name)
 for(const name of assets) copyFileSync('public/'+name,'dist/'+name)
 copyFileSync('public/_headers','dist/_headers')
-writeFileSync('dist/icons.svg',sprite)
 writeFileSync('dist/teachers.json',JSON.stringify(directory(teachers)))
 // Let uniqueness checks reject conflicting IDs; skip exact matches without writes.
 const quote=s=>"'"+s.replaceAll("'","''")+"'"

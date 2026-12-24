@@ -13,22 +13,18 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
     PRAGMA busy_timeout=5000;
     PRAGMA foreign_keys=ON;
   `)
-  db.exec(readFileSync(new URL('./migrations/0001_schema.sql',import.meta.url),'utf8'))
-  db.exec(`
-    CREATE UNIQUE INDEX IF NOT EXISTS teacher_identity ON teachers(normal(college),normal(name));
-  `)
-  db.exec(readFileSync(new URL('./migrations/0002_review_sequence.sql',import.meta.url),'utf8'))
-  // Existing and new databases share the same nullable fields.
+  const migrate=name=>db.exec(readFileSync(new URL('./migrations/'+name+'.sql',import.meta.url),'utf8'))
+  migrate('0001_schema')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS teacher_identity ON teachers(normal(college),normal(name))')
+  migrate('0002_review_sequence')
   const columns=new Set(db.prepare('PRAGMA table_info(reviews)').all().map(c=>c.name))
-  if(!columns.has('edited')) db.exec(readFileSync(new URL('./migrations/0003_review_edits.sql',import.meta.url),'utf8'))
-  db.exec(readFileSync(new URL('./migrations/0004_feedback.sql',import.meta.url),'utf8'))
-  db.exec(readFileSync(new URL('./migrations/0005_announcement.sql',import.meta.url),'utf8'))
-  db.exec(readFileSync(new URL('./migrations/0006_daily_visits.sql',import.meta.url),'utf8'))
-  db.exec(readFileSync(new URL('./migrations/0007_visit_estimates.sql',import.meta.url),'utf8'))
-  if(!db.prepare('PRAGMA table_info(teachers)').all().some(c=>c.name==='alias')){
-    db.exec(readFileSync(new URL('./migrations/0008_teacher_requests.sql',import.meta.url),'utf8'))
-  }
-  db.exec(readFileSync(new URL('./migrations/0009_catalog_cache.sql',import.meta.url),'utf8'))
+  if(!columns.has('edited')) migrate('0003_review_edits')
+  migrate('0004_feedback')
+  migrate('0005_announcement')
+  migrate('0006_daily_visits')
+  migrate('0007_visit_estimates')
+  if(!db.prepare('PRAGMA table_info(teachers)').all().some(c=>c.name==='alias')) migrate('0008_teacher_requests')
+  migrate('0009_catalog_cache')
   const details={
     grade:'REAL CHECK(grade BETWEEN 0 AND 100)',
     attendance:"TEXT CHECK(attendance IN ('是','否'))",
@@ -39,7 +35,7 @@ export function database(mode = process.env.SITE_MODE || 'live', directory = 'da
   }
   if (mode==='live') {
     const rows=JSON.parse(readFileSync(new URL('./faculty.json',import.meta.url),'utf8'))
-    const insert=db.prepare("INSERT INTO teachers(id,name,college,courses,source) VALUES(?,?,?,'',?)")
+    const insert=db.prepare("INSERT INTO teachers(id,name,college,source) VALUES(?,?,?,?)")
     const existing=db.prepare('SELECT id,name,college,source FROM teachers WHERE id<1000000 ORDER BY id').all()
     db.exec('BEGIN IMMEDIATE')
     try {

@@ -49,7 +49,8 @@ function setStats(teacher,row){
 
 // All indexes point at the same teacher objects. Only their stats change after a write.
 export function createCatalog(directory,stats){
-  const teachers=directory.map(t=>({...t})).sort((a,b)=>a.name.localeCompare(b.name,'zh'))
+  const compare=new Intl.Collator('zh').compare
+  const teachers=directory.map(t=>({...t})).sort((a,b)=>compare(a.name,b.name))
   const byId=new Map(), byName=new Map()
   const initial=new Map(stats.map(row=>[row.id,row]))
   for(const teacher of teachers){

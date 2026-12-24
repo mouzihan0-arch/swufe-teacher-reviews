@@ -1,4 +1,4 @@
-import {teacherIdentity,clean,courseLimit,courseError,hasComment,key,createCatalog,receiptFor,reviewHint} from "./identity.js?v=8"
+import {teacherIdentity,clean,courseLimit,courseError,hasComment,key,createCatalog,receiptFor,reviewHint} from "./identity.js?v=9"
 const $ = (selector, parent=document) => parent.querySelector(selector)
 const main = $('main'), modal = $('dialog')
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -9,7 +9,6 @@ const empty = (msg,action='') => `<div class="blank"><p>${msg}</p>${action}</div
 const demo = () => mode==='demo'?'<a class="demo" href="#/about">演示数据</a>':''
 const options = (list, selected) => list.map(s=>`<option ${s===selected?'selected':''}>${esc(s)}</option>`).join('')
 const selected = (flag)=>flag?'active':''
-const scoreText = t=> t.total ? t.score.toFixed(1) : '暂无评分'
 const announcement=$('#announcement')
 $('button',announcement).onclick=()=>{announcement.hidden=true}
 function showAnnouncement(){
@@ -95,16 +94,13 @@ function filtered(){
     (order==='hot'?b.total-a.total:order==='high'?b.score-a.score:a.score-b.score)||b.total-a.total)
 }
 function points(t){
-  return `<span class="points">${scoreText(t)}</span>`
+  return `<span class="points">${t.score.toFixed(1)}</span>`
 }
 function teacherLink(t,n){
   return `<a class="teacher" href="${link(t)}">
     ${n?`<span class="rank">${n}</span>`:''}
     <span class="name">${esc(t.name)}</span>
     <small>${esc(t.college)}</small>${t.total?points(t):''}</a>`
-}
-function teacherList(list,offset=0,numbered=false){
-  return `<div class="people">${list.map((t,i)=>teacherLink(t,numbered?i+1+offset:0)).join('')}</div>`
 }
 function homeUrl(tab,number=1){
   const params=new URLSearchParams()
@@ -121,17 +117,21 @@ function results(list=filtered()){
   const tabs=Object.entries(offline?{all:orders.all}:orders).map(([k,label])=>
     `<a href="${homeUrl(k)}" ${k===order?'aria-current="page"':''}>${label}</a>`).join('')
   const nav=`<nav class="tabs">${tabs}</nav>`
+  const add='<button data-add-teacher>新增教师</button>'
+  if(!list.length){
+    const clear='<a href="#/">清除筛选</a>'
+    if(offline) return nav+empty('当前名录未找到该教师',clear)
+    if(order==='all') return nav+empty('未找到教师，请输入完整姓名、完整首字母或全拼',clear+'　'+add)
+    const msg=order==='hot'?'当前范围内近 18 个月还没有评分':'当前范围内近 18 个月暂无获得至少 3 次评分的老师'
+    return nav+empty(msg,`<a href="${homeUrl('all')}">查看全部教师</a>`)
+  }
+  const people=list.slice(start,start+perPage).map((t,i)=>teacherLink(t,order==='all'?0:start+i+1))
   const paging=`<div class="pages"><span>共 ${list.length.toLocaleString('en-US')} 位教师</span>
     ${totalPages>1?`<button data-page="-1" ${currentPage===1?'disabled':''}>上一页</button>
     <span>${currentPage} / ${totalPages}</span>
     <button data-page="1" ${currentPage===totalPages?'disabled':''}>下一页</button>`:''}</div>`
-  const msg=order==='all'?'未找到教师，请输入完整姓名、完整首字母或全拼':order==='hot'?'当前范围内近 18 个月还没有评分':'当前范围内近 18 个月暂无获得至少 3 次评分的老师'
-  if(offline) return nav+(list.length?teacherList(list.slice(start,start+perPage))+paging:
-    empty('当前名录未找到该教师','<a href="#/">清除筛选</a>'))
-  const add='<button data-add-teacher>新增教师</button>'
-  return nav+(list.length?teacherList(list.slice(start,start+perPage),start,order!=='all')+paging+
-    '<div class="add-teacher">没找到老师？'+add+'</div>':
-    empty(msg,order==='all'?'<a href="#/">清除筛选</a>　'+add:`<a href="${homeUrl('all')}">查看全部教师</a>`))
+  return nav+'<div class="people">'+people.join('')+'</div>'+paging+
+    (offline?'':'<div class="add-teacher">没找到老师？'+add+'</div>')
 }
 function home(params){
   college=params.get('college')||''
@@ -222,12 +222,13 @@ function classStats(t){
 }
 function detail(t){
   const offline=mode==='directory'
-  return `<div class="section-title"><a class="back" href="#/" data-back>${icon('arrow-left')} 返回</a>${demo()}
+  const header=`<div class="section-title"><a class="back" href="${esc(returnPath)}">${icon('arrow-left')} 返回</a>${demo()}
       ${offline?'':`<div class="profile-actions">${myReviews(t.id).length||canLookUp(t)?mineBtn:''}${writeBtn}</div>`}</div>
     <article class="profile">
       <div><h2>${esc(t.name)}</h2><p>西南财经大学 · ${esc(t.college)}</p>${t.source?`<a class="source" rel="noopener noreferrer" target="_blank" href="${esc(t.source)}">学院官网主页 ${icon('arrow-right')}</a>`:''}</div>
-      ${classStats(t)}
-      ${offline?'</article>'+empty('评分和评论暂时无法加载','<button data-reload>重新加载</button>'):`<div class="rating">${t.total?`${points(t)}<small>近 18 个月<span> · </span><span>${t.total} 人次评分</span></small>`:'暂无评分'}</div>
+      ${classStats(t)}`
+  if(offline) return header+'</article>'+empty('评分和评论暂时无法加载','<button data-reload>重新加载</button>')
+  return header+`<div class="rating">${t.total?`${points(t)}<small>近 18 个月<span> · </span><span>${t.total} 人次评分</span></small>`:'暂无评分'}</div>
     </article>
     <div id="grades"></div>
     <div class="section-title comments"><h2>全部评论 <small id="count" aria-live="polite"></small></h2>
@@ -240,7 +241,7 @@ function detail(t){
         <button data-sort="popular" class="${selected(sort==='popular')}">最热</button>
       </div>
     </div>
-    <div id="feed"></div>`}`
+    <div id="feed"></div>`
 }
 function courseSummary(stats){
   const grades=stats.filter(s=>s.gradeCount)
@@ -271,7 +272,7 @@ function reviewRow(r){
     r.attendance==='是' ? '点名' : r.attendance==='否' ? '不点名' : '',
     r.exam==='无' ? '无考试' : r.exam ? r.exam+'考试' : ''
   ].filter(Boolean)
-  return `<article data-review="${r.id}" class="panel review">
+  return `<article data-review="${r.id}" class="review">
     <div class="review-top">
       <p>${esc(r.body)}</p>
       <div class="tags">
@@ -480,8 +481,10 @@ document.addEventListener('input',e=>{
     e.target.setCustomValidity(error)
     $('.error',e.target.parentElement).textContent=error
   }
-  if(e.target.name==='feedback') e.target.setCustomValidity(hasComment(e.target.value)?'':'请填写意见内容')
-  if(e.target.name==='body') e.target.setCustomValidity(hasComment(e.target.value)?'':'请填写课程评价')
+  if(e.target.name==='feedback' || e.target.name==='body'){
+    const message=e.target.name==='feedback'?'请填写意见内容':'请填写课程评价'
+    e.target.setCustomValidity(hasComment(e.target.value)?'':message)
+  }
   if(e.target.name==='keyword'){
     query=e.target.value
     updateResults()
@@ -606,11 +609,7 @@ document.addEventListener('click',async e=>{
       filterCourse(courseFilter===d.course?'':d.course)
       $('#course-filter').scrollIntoView({block:'center'})
     }
-    if('write' in d){
-      e.preventDefault()
-      write()
-    }
-    if('back' in d){e.preventDefault();location.hash=returnPath}
+    if('write' in d) write()
     if('rules' in d) show('榜单规则','<div class="prose"><p>教师均分和榜单只统计近 18 个月的综合评分。到期后不再展示分数，保留评论和课程信息。</p><h3>热门教师</h3><p>按有效评分次数排序。</p><h3>高分榜与低分榜</h3><p>至少有 3 次有效评分才能上榜。按平均分排序，同分时评分次数多的优先。</p><p>同一位老师不同课程的评分合并计算，历史纯评分仍按有效期计入。</p></div>')
     if('sort' in d && sort!==d.sort){
       sort=d.sort

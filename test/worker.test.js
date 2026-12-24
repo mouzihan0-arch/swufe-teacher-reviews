@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {getPlatformProxy} from 'wrangler'
+import {isolatedD1} from '../scripts/d1-fixture.js'
 import worker from '../worker.js'
 import {createCatalog,receiptFor,reviewHint,key} from '../public/identity.js'
 
@@ -17,11 +16,7 @@ test('只有正式域名的后台入口跳转到已授权的登录地址',async(
 })
 
 test('隔离 D1：同名档案、并发提交、举报、隐藏、限流和隐私',async t=>{
-  const {env,dispose}=await getPlatformProxy({persist:false})
-  t.after(()=>dispose())
-  const db=env.DB
-  const sql=['0001_schema','0002_review_sequence','0003_review_edits','0004_feedback','0005_announcement','0006_daily_visits','0007_visit_estimates','0008_teacher_requests','0009_catalog_cache'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n')
-  await db.batch(sql.split(/;(?!\s*END\b)/i).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))
+  const {env,db}=await isolatedD1(t)
   await db.prepare("INSERT INTO teachers(id,name,college) VALUES (1,'测试甲','学院一'),(2,'测试甲','学院二')").run()
   const send=(path,fields,bindings=env)=>worker.fetch(new Request('https://example.test/api/'+path,fields?{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -144,15 +139,7 @@ test('隔离 D1：同名档案、并发提交、举报、隐藏、限流和隐�
 })
 
 test('升级前的纯评分可用原凭据找回、编辑及删除',async t=>{
-  const {env,dispose}=await getPlatformProxy({persist:false})
-  t.after(()=>dispose())
-  const db=env.DB
-  async function apply(migration){
-    const sql=readFileSync('migrations/'+migration+'.sql','utf8')
-    await db.batch(sql.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))
-  }
-  await apply('0001_schema')
-  await apply('0002_review_sequence')
+  const {env,db,apply}=await isolatedD1(t,['0001_schema.sql','0002_review_sequence.sql'])
   await db.prepare("INSERT INTO teachers(id,name,college) VALUES(1,'甲','乙')").run()
   const data={teacher:1,course:'课程 A',proof:'a'.repeat(64)}
   const post=(path,fields={})=>worker.fetch(new Request('https://example.test/api/'+path,{
@@ -163,7 +150,7 @@ test('升级前的纯评分可用原凭据找回、编辑及删除',async t=>{
   const id=1
   await db.prepare("INSERT INTO reviews(id,teacher,course,score,body,created,author) VALUES(1,1,?,8,'',?,?)")
     .bind(data.course,Date.now(),author).run()
-  await apply('0003_review_edits')
+  await apply('0003_review_edits.sql')
   const mine=async fields=>(await (await post('mine',fields)).json()).reviews
   const rows=await mine({course:'课程Ａ'})
   assert.equal(rows.length,1)

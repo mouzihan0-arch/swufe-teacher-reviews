@@ -1,19 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync,readdirSync} from 'node:fs'
 import {generateKeyPair,SignJWT} from 'jose'
-import {getPlatformProxy} from 'wrangler'
+import {isolatedD1} from '../scripts/d1-fixture.js'
 import worker from '../worker.js'
 import {adminApi} from '../admin.js'
 import {createCatalog} from '../public/identity.js'
 
 test('D1 教师补录：匿名查重、管理员审核、并发处理、可检索与评价',async t=>{
-  const {env,dispose}=await getPlatformProxy({persist:false})
-  t.after(()=>dispose())
-  const db=env.DB
-  const sql=readdirSync('migrations').filter(s=>s.endsWith('.sql')).sort().map(s=>readFileSync('migrations/'+s,'utf8')).join('\n')
-  await db.batch(sql.split(/;(?!\s*END\b)/i).map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)))
-  const run=async(...stmts)=>(await db.batch(stmts.map(([sql,...args])=>db.prepare(sql).bind(...args)))).map(s=>s.results)
+  const {env,run}=await isolatedD1(t)
   const origin='https://example.test'
   const path='teacher-requests'
   const source='https://math.swufe.edu.cn/info/1000/1.htm'
@@ -45,6 +39,9 @@ test('D1 教师补录：匿名查重、管理员审核、并发处理、可检�
     assert.equal((await worker.fetch(req('admin/'+path,data),env)).status,403)
   }
   const {teachers:[pending]}=await admin()
+  const page=before=>adminApi(req('admin/'+path+'?before='+before,undefined,token),run,config,publicKey)
+  assert.deepEqual(await page(pending.id),{teachers:[],more:false})
+  await assert.rejects(page(0),{status:400})
   assert.equal(pending.namesakes,'经济学院')
   const approve={action:'approve',id:pending.id}
   await assert.rejects(admin(approve,'https://elsewhere.test'),{status:403})

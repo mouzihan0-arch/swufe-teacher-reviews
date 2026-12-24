@@ -131,14 +131,10 @@ async function load(append=false){
   message.textContent=''
   if(!append){items.replaceChildren();more.hidden=true}
   for(const b of tools.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
-  if(filter==='visits'){
-    const report=await call('visits')
-    if(token) showVisits(report)
-    return
-  }
-  if(filter==='announcement'){
-    const notice=await call('announcement')
-    if(token) showAnnouncement(notice)
+  if(filter==='visits'||filter==='announcement'){
+    const render=filter==='visits'?showVisits:showAnnouncement
+    const data=await call(filter)
+    if(token) render(data)
     return
   }
   const section=['feedback','teachers'].includes(filter)?filter:'reviews'
